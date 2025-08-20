@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>To Do</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            font-family: 'Inter', sans-serif;
+            background-color: #ffffff;
+            color: #111827;
+        }
+        .custom-input {
+            border: 1px solid #e5e7eb;
+            background-color: #ffffff;
+            color: #111827;
+            width: 100%; padding: 8px; resize: none; border-radius: 0.375rem;
+        }
+        .custom-input:focus {
+            outline: none;
+            border-color: #000000;
+            box-shadow: 0 0 0 1px #000000;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .time-marker-line { position: absolute; left: 0; right: 0; height: 1px; background-color: #f3f4f6; }
+        .todo-completed .todo-text { text-decoration: line-through; color: #9ca3af; }
+        .calendar-day { transition: background-color 0.2s; }
+        .calendar-day.today { background-color: #fef3c7; border-radius: 50%; }
+        .calendar-day.selected { background-color: #000000; color: #ffffff; border-radius: 50%; }
+        .color-swatch {
+            width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+            border: 2px solid transparent; transition: border-color 0.2s;
+        }
+        .color-swatch.selected {
+            border-color: #000000;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div class="container mx-auto max-w-7xl p-2 sm:p-4 mt-8">
+        
+        <header class="flex justify-between items-center mb-4">
+            <button id="date-display-btn" class="text-gray-600 hover:bg-gray-100 text-lg font-semibold p-2 rounded-md">
+                Date: <span id="current-date" class="font-mono"></span>
+            </button>
+            <button id="toggle-view-btn" class="text-gray-600 hover:bg-gray-100 p-2 rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-black">
+                <svg id="icon-planner" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                <svg id="icon-todo" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002-2h2a2 2 0 002 2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
+            </button>
+        </header>
+
+        <main>
+            <!-- 待办事项视图 -->
+            <div id="todo-section" class="bg-white border border-gray-200 relative p-3 rounded-lg">
+                <div class="flex justify-between items-center mb-4 border-b border-gray-200 pb-2">
+                    <h2 class="text-xl font-bold">待办事项</h2>
+                    <button id="add-todo-btn" class="text-gray-500 hover:bg-gray-200 p-1 rounded-full"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg></button>
+                </div>
+                <div id="todo-list" class="space-y-2"></div>
+                <div class="mt-6">
+                    <div class="flex justify-between items-center mb-2">
+                         <h3 class="font-semibold text-gray-600">备注</h3>
+                         <button id="add-note-btn" class="text-gray-500 hover:bg-gray-200 p-1 rounded-full"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg></button>
+                    </div>
+                    <div id="notes-list" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <!-- 日程规划视图 -->
+            <div id="planner-section" class="bg-white border border-gray-200 hidden relative p-3 rounded-lg">
+                <div class="flex justify-between items-center border-b border-gray-200 pb-2 mb-2">
+                    <h2 class="text-xl font-bold">日程规划</h2>
+                </div>
+                <div class="h-[75vh] overflow-y-auto no-scrollbar">
+                    <div class="flex w-full">
+                        <div id="plan-events-container" class="w-1/2 pr-3 relative"><h3 class="text-center font-bold mb-4 sticky top-0 bg-white py-2 z-10">计划</h3></div>
+                        <div id="time-markers" class="w-16 flex-shrink-0 relative"></div>
+                        <div id="actual-events-container" class="w-1/2 pl-3 relative"><h3 class="text-center font-bold mb-4 sticky top-0 bg-white py-2 z-10">实际</h3></div>
+                    </div>
+                </div>
+                <button id="add-event-btn" class="bg-black text-white absolute bottom-6 right-6 p-3 rounded-full shadow-lg hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 ring-offset-white focus:ring-black transition-transform hover:scale-110"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg></button>
+            </div>
+        </main>
+    </div>
+
+    <!-- 日历模态框 -->
+    <div id="calendar-modal" class="hidden fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-lg shadow-xl p-4 w-full max-w-sm">
+            <div class="flex justify-between items-center mb-4">
+                <button id="prev-month-btn" class="text-gray-600 hover:bg-gray-100 p-2 rounded-full">&lt;</button>
+                <h3 id="month-year-display" class="text-lg font-bold"></h3>
+                <button id="next-month-btn" class="text-gray-600 hover:bg-gray-100 p-2 rounded-full">&gt;</button>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center text-sm text-gray-500 mb-2">
+                <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+            </div>
+            <div id="calendar-grid" class="grid grid-cols-7 gap-1 text-center"></div>
+        </div>
+    </div>
+
+    <!-- 添加/编辑事件 模态框 -->
+    <div id="event-modal" class="hidden fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50">
+        <div class="bg-white border border-gray-200 rounded-lg shadow-xl p-5 w-full max-w-md">
+            <h3 id="modal-title" class="text-xl font-bold mb-4">添加新事件</h3>
+            <form id="event-form">
+                <div><label for="event-title" class="block text-sm font-medium text-gray-600">事件标题</label><input type="text" id="event-title" required class="custom-input mt-1"></div>
+                <div class="mt-4"><label class="block text-sm font-medium text-gray-600">事件类型</label><div class="mt-2 flex space-x-6"><label class="inline-flex items-center"><input type="radio" name="event-type" value="plan" class="form-radio" checked><span class="ml-2">计划</span></label><label class="inline-flex items-center"><input type="radio" name="event-type" value="actual" class="form-radio"><span class="ml-2">实际</span></label></div></div>
+                <div class="mt-4 grid grid-cols-2 gap-4"><div><label for="start-time" class="block text-sm font-medium text-gray-600">开始时间</label><input type="time" id="start-time" required class="custom-input mt-1"></div><div><label for="end-time" class="block text-sm font-medium text-gray-600">结束时间</label><input type="time" id="end-time" required class="custom-input mt-1"></div></div>
+                <div class="mt-4">
+                    <label class="block text-sm font-medium text-gray-600">颜色</label>
+                    <div id="color-palette" class="mt-2 flex flex-wrap gap-2"></div>
+                </div>
+                <div class="mt-6 flex justify-end space-x-3">
+                    <button type="button" id="delete-event-btn" class="bg-black text-white px-4 py-2 rounded-md hover:bg-gray-800 hidden">删除</button>
+                    <button type="button" id="cancel-btn" class="px-4 py-2 rounded-md border border-gray-300 hover:bg-gray-100">取消</button>
+                    <button type="submit" class="bg-black text-white px-4 py-2 rounded-md hover:bg-gray-800">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // --- 全局状态和数据管理 ---
+        let plannerData = {};
+        let currentDate = new Date();
+        let calendarDate = new Date();
+
+        const formatDate = (date) => {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        };
+
+        const saveData = () => {
+            const dateKey = formatDate(currentDate);
+            if (!plannerData[dateKey]) {
+                plannerData[dateKey] = { todos: [], events: [], notes: [] };
+            }
+            plannerData[dateKey].todos = todos;
+            plannerData[dateKey].events = events;
+            plannerData[dateKey].notes = notes;
+            localStorage.setItem('plannerData', JSON.stringify(plannerData));
+        };
+
+        const loadDataForDate = (date) => {
+            currentDate = date;
+            const dateKey = formatDate(currentDate);
+            const data = plannerData[dateKey] || { todos: [], events: [], notes: [] };
+            if (typeof data.notes === 'string') {
+                notes = data.notes ? [{ id: Date.now(), text: data.notes }] : [];
+            } else {
+                notes = data.notes || [];
+            }
+            todos = data.todos || [];
+            events = data.events || [];
+            document.getElementById('current-date').textContent = dateKey;
+            renderTodos();
+            renderEvents();
+            renderNotes();
+        };
+
+        // --- 基础功能 ---
+        const toggleBtn = document.getElementById('toggle-view-btn');
+        const todoSection = document.getElementById('todo-section');
+        const plannerSection = document.getElementById('planner-section');
+        const iconPlanner = document.getElementById('icon-planner');
+        const iconTodo = document.getElementById('icon-todo');
+        toggleBtn.addEventListener('click', () => {
+            [todoSection, plannerSection, iconPlanner, iconTodo].forEach(el => el.classList.toggle('hidden'));
+        });
+
+        // --- 待办事项 (Todo) 核心逻辑 ---
+        const todoListContainer = document.getElementById('todo-list');
+        const addTodoBtn = document.getElementById('add-todo-btn');
+        let todos = [];
+        let longPressTimer;
+
+        const enterTodoEditMode = (todoEl) => {
+            const textSpan = todoEl.querySelector('.todo-text');
+            const inputField = todoEl.querySelector('input[type="text"]');
+            textSpan.classList.add('hidden');
+            inputField.classList.remove('hidden');
+            inputField.focus();
+            inputField.select();
+            const saveChanges = () => {
+                const id = parseInt(todoEl.dataset.id);
+                const newText = inputField.value.trim();
+                if (newText === '') {
+                    todos = todos.filter(t => t.id !== id);
+                } else {
+                    todos = todos.map(t => t.id === id ? { ...t, text: newText } : t);
+                }
+                saveData();
+                renderTodos();
+            };
+            inputField.addEventListener('blur', saveChanges, { once: true });
+            inputField.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Enter') inputField.blur();
+                else if (ev.key === 'Escape') renderTodos();
+            });
+        };
+
+        const renderTodos = () => {
+            todoListContainer.innerHTML = '';
+            if (todos.length === 0) {
+                todoListContainer.innerHTML = `<p class="text-center text-gray-500 py-4">点击标题栏 '+' 添加待办事项</p>`;
+            }
+            todos.forEach((todo) => {
+                const todoEl = document.createElement('div');
+                todoEl.dataset.id = todo.id;
+                todoEl.className = `flex items-center border border-gray-200 rounded-md ${todo.completed ? 'todo-completed' : ''}`;
+                if (todo.completed) {
+                    todoEl.style.backgroundColor = 'rgba(128, 128, 128, 0.05)';
+                }
+                todoEl.innerHTML = `<div class="todo-checkbox flex-shrink-0 w-12 h-12 flex items-center justify-center cursor-pointer"><div class="w-5 h-5 border-2 rounded-md flex items-center justify-center transition-all" style="border-color: ${todo.completed ? '#000000' : '#9ca3af'}; background-color: ${todo.completed ? '#000000' : 'transparent'}">${todo.completed ? '<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>' : ''}</div></div><span class="todo-text flex-1 p-2 break-all cursor-pointer">${todo.text}</span><input type="text" class="custom-input flex-1 !border-0 !border-l !border-gray-200 !rounded-l-none hidden" value="${todo.text}">`;
+                const checkbox = todoEl.querySelector('.todo-checkbox');
+                const todoText = todoEl.querySelector('.todo-text');
+                checkbox.addEventListener('click', () => {
+                    const id = parseInt(todoEl.dataset.id);
+                    todos = todos.map(t => t.id === id ? { ...t, completed: !t.completed } : t);
+                    saveData();
+                    renderTodos();
+                });
+                todoText.addEventListener('dblclick', () => enterTodoEditMode(todoEl));
+                todoEl.addEventListener('mousedown', () => longPressTimer = setTimeout(() => handleLongPress(todoEl, 'todo'), 800));
+                ['mouseup', 'mouseleave', 'touchend', 'touchmove'].forEach(evt => todoEl.addEventListener(evt, () => clearTimeout(longPressTimer)));
+                todoEl.addEventListener('touchstart', () => longPressTimer = setTimeout(() => handleLongPress(todoEl, 'todo'), 800));
+                todoListContainer.appendChild(todoEl);
+            });
+        };
+
+        addTodoBtn.addEventListener('click', () => {
+            const newTodoId = Date.now();
+            todos.push({ id: newTodoId, text: '', completed: false });
+            renderTodos();
+            const newTodoEl = todoListContainer.querySelector(`[data-id='${newTodoId}']`);
+            if (newTodoEl) enterTodoEditMode(newTodoEl);
+        });
+
+        // --- 备注 (Notes) 核心逻辑 ---
+        const notesListContainer = document.getElementById('notes-list');
+        const addNoteBtn = document.getElementById('add-note-btn');
+        let notes = [];
+
+        const enterNoteEditMode = (noteEl) => {
+            const textSpan = noteEl.querySelector('.note-text');
+            const textarea = noteEl.querySelector('textarea');
+            textSpan.classList.add('hidden');
+            textarea.classList.remove('hidden');
+            const resizeTextarea = () => { textarea.style.height = 'auto'; textarea.style.height = textarea.scrollHeight + 'px'; };
+            resizeTextarea();
+            textarea.focus();
+            textarea.select();
+            const cleanup = () => {
+                textarea.removeEventListener('blur', handleBlur);
+                textarea.removeEventListener('keydown', handleKeydown);
+                textarea.removeEventListener('input', resizeTextarea);
+            };
+            const handleBlur = () => {
+                const id = parseInt(noteEl.dataset.id);
+                const newText = textarea.value.trim();
+                if (newText === '') {
+                    notes = notes.filter(n => n.id !== id);
+                } else {
+                    notes = notes.map(n => n.id === id ? { ...n, text: newText } : n);
+                }
+                saveData();
+                cleanup();
+                renderNotes();
+            };
+            const handleKeydown = (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); textarea.blur(); } 
+                else if (e.key === 'Escape') { cleanup(); renderNotes(); }
+            };
+            textarea.addEventListener('blur', handleBlur);
+            textarea.addEventListener('keydown', handleKeydown);
+            textarea.addEventListener('input', resizeTextarea);
+        };
+
+        const renderNotes = () => {
+            notesListContainer.innerHTML = '';
+            notes.forEach(note => {
+                const noteEl = document.createElement('div');
+                noteEl.dataset.id = note.id;
+                noteEl.className = 'flex items-start p-2 border-b border-gray-200';
+                noteEl.innerHTML = `<span class="text-gray-500 mr-2">•</span><div class="flex-1"><span class="note-text whitespace-pre-wrap break-words cursor-pointer">${note.text}</span><textarea class="custom-input !border-0 !p-0 hidden w-full">${note.text}</textarea></div>`;
+                const noteText = noteEl.querySelector('.note-text');
+                noteText.addEventListener('dblclick', () => enterNoteEditMode(noteEl));
+                noteEl.addEventListener('mousedown', () => longPressTimer = setTimeout(() => handleLongPress(noteEl, 'note'), 800));
+                ['mouseup', 'mouseleave', 'touchend', 'touchmove'].forEach(evt => noteEl.addEventListener(evt, () => clearTimeout(longPressTimer)));
+                noteEl.addEventListener('touchstart', () => longPressTimer = setTimeout(() => handleLongPress(noteEl, 'note'), 800));
+                notesListContainer.appendChild(noteEl);
+            });
+        };
+
+        addNoteBtn.addEventListener('click', () => {
+            const newNoteId = Date.now();
+            notes.push({ id: newNoteId, text: '' });
+            renderNotes();
+            const newNoteEl = notesListContainer.querySelector(`[data-id='${newNoteId}']`);
+            if (newNoteEl) enterNoteEditMode(newNoteEl);
+        });
+
+        // --- 通用长按删除 ---
+        const handleLongPress = (element, type) => {
+            const id = parseInt(element.dataset.id);
+            if (type === 'todo') { todos = todos.filter(t => t.id !== id); renderTodos(); } 
+            else if (type === 'note') { notes = notes.filter(n => n.id !== id); renderNotes(); }
+            saveData();
+        };
+
+        // --- 日历核心逻辑 ---
+        const calendarModal = document.getElementById('calendar-modal');
+        const dateDisplayBtn = document.getElementById('date-display-btn');
+        const monthYearDisplay = document.getElementById('month-year-display');
+        const calendarGrid = document.getElementById('calendar-grid');
+        const prevMonthBtn = document.getElementById('prev-month-btn');
+        const nextMonthBtn = document.getElementById('next-month-btn');
+
+        const openCalendar = () => { calendarDate = new Date(currentDate); renderCalendar(); calendarModal.classList.remove('hidden'); };
+        const closeCalendar = () => calendarModal.classList.add('hidden');
+
+        const renderCalendar = () => {
+            calendarGrid.innerHTML = '';
+            const year = calendarDate.getFullYear();
+            const month = calendarDate.getMonth();
+            monthYearDisplay.textContent = `${year}年 ${month + 1}月`;
+            const firstDayOfMonth = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            for (let i = 0; i < firstDayOfMonth; i++) { calendarGrid.appendChild(document.createElement('div')); }
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayEl = document.createElement('button');
+                dayEl.textContent = day;
+                dayEl.className = 'calendar-day w-10 h-10 flex items-center justify-center';
+                const dayDate = new Date(year, month, day);
+                if (formatDate(dayDate) === formatDate(new Date())) { dayEl.classList.add('today'); }
+                if (formatDate(dayDate) === formatDate(currentDate)) { dayEl.classList.add('selected'); }
+                dayEl.addEventListener('click', () => { loadDataForDate(dayDate); closeCalendar(); });
+                calendarGrid.appendChild(dayEl);
+            }
+        };
+        
+        dateDisplayBtn.addEventListener('click', openCalendar);
+        calendarModal.addEventListener('click', (e) => { if (e.target === calendarModal) closeCalendar(); });
+        prevMonthBtn.addEventListener('click', () => { calendarDate.setMonth(calendarDate.getMonth() - 1); renderCalendar(); });
+        nextMonthBtn.addEventListener('click', () => { calendarDate.setMonth(calendarDate.getMonth() + 1); renderCalendar(); });
+
+        // --- 时间轴核心逻辑 ---
+        const timeMarkersContainer = document.getElementById('time-markers');
+        const planEventsContainer = document.getElementById('plan-events-container');
+        const actualEventsContainer = document.getElementById('actual-events-container');
+        const eventModal = document.getElementById('event-modal');
+        const eventForm = document.getElementById('event-form');
+        const modalTitle = document.getElementById('modal-title');
+        const deleteEventBtn = document.getElementById('delete-event-btn');
+        const addEventBtn = document.getElementById('add-event-btn');
+        const colorPalette = document.getElementById('color-palette');
+        // BUG FIX: Corrected typo in color code
+        const eventColors = ['#F0DCD8', '#D07F7A', '#9AB3A8', '#D0E8D0', '#8FA3A9', '#B7C6C8'];
+        let events = [];
+        let editingEventId = null;
+        let selectedColor = eventColors[0];
+
+        const hexToRgba = (hex, alpha) => {
+            const r = parseInt(hex.slice(1, 3), 16);
+            const g = parseInt(hex.slice(3, 5), 16);
+            const b = parseInt(hex.slice(5, 7), 16);
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        };
+
+        const timeToMinutes = (time) => { const [hours, minutes] = time.split(':').map(Number); return hours * 60 + minutes; };
+
+        const renderEvents = () => {
+            planEventsContainer.querySelectorAll('.event-block').forEach(el => el.remove());
+            actualEventsContainer.querySelectorAll('.event-block').forEach(el => el.remove());
+            events.forEach(event => {
+                const startMinutes = timeToMinutes(event.start);
+                const endMinutes = timeToMinutes(event.end);
+                const duration = endMinutes - startMinutes;
+                if (duration <= 0) return;
+                const container = event.type === 'plan' ? planEventsContainer : actualEventsContainer;
+                const eventEl = document.createElement('div');
+                const eventColor = event.color || (event.type === 'plan' ? eventColors[0] : eventColors[1]);
+                eventEl.className = `event-block absolute w-full p-2 rounded-md cursor-pointer transition-colors border-l-4`;
+                eventEl.style.top = `${startMinutes}px`; eventEl.style.height = `${duration}px`; eventEl.dataset.id = event.id;
+                eventEl.style.backgroundColor = hexToRgba(eventColor, 0.2);
+                eventEl.style.borderColor = eventColor;
+                eventEl.innerHTML = `<div class="flex-1 overflow-hidden"><p class="font-semibold text-sm truncate" style="color: ${eventColor}">${event.title}</p><p class="text-xs text-gray-500">${event.start} - ${event.end}</p></div>`;
+                eventEl.addEventListener('click', () => openEventModal(event.id));
+                container.appendChild(eventEl);
+            });
+        };
+
+        const renderTimeMarkers = () => {
+            timeMarkersContainer.innerHTML = '';
+            const totalHeight = 24 * 60;
+            [timeMarkersContainer, planEventsContainer, actualEventsContainer].forEach(el => el.style.height = `${totalHeight}px`);
+            for (let hour = 0; hour <= 24; hour++) {
+                const topPosition = hour * 60;
+                const marker = document.createElement('div');
+                marker.className = 'absolute w-full'; marker.style.top = `${topPosition}px`;
+                marker.innerHTML = `<div class="time-marker-line"></div><span class="absolute -top-2.5 left-1/2 -translate-x-1/2 px-1 text-xs text-gray-500" style="background-color: #ffffff;">${String(hour).padStart(2, '0')}:00</span>`;
+                timeMarkersContainer.appendChild(marker);
+            }
+        };
+
+        const renderColorPalette = () => {
+            colorPalette.innerHTML = '';
+            eventColors.forEach(color => {
+                const swatch = document.createElement('button');
+                swatch.type = 'button';
+                swatch.className = 'color-swatch';
+                swatch.style.backgroundColor = color;
+                swatch.dataset.color = color;
+                if (color === selectedColor) {
+                    swatch.classList.add('selected');
+                }
+                swatch.addEventListener('click', () => {
+                    selectedColor = color;
+                    colorPalette.querySelectorAll('.color-swatch').forEach(el => el.classList.remove('selected'));
+                    swatch.classList.add('selected');
+                });
+                colorPalette.appendChild(swatch);
+            });
+        };
+
+        const openEventModal = (id = null) => {
+            eventForm.reset();
+            if (id) {
+                const event = events.find(e => e.id === id);
+                if (!event) return;
+                editingEventId = id;
+                modalTitle.textContent = '编辑事件';
+                document.getElementById('event-title').value = event.title;
+                document.getElementById('start-time').value = event.start;
+                document.getElementById('end-time').value = event.end;
+                const eventType = event.type || 'plan';
+                document.querySelector(`input[name="event-type"][value="${eventType}"]`).checked = true;
+                selectedColor = event.color || (eventType === 'plan' ? eventColors[0] : eventColors[1]);
+                deleteEventBtn.classList.remove('hidden');
+            } else {
+                editingEventId = null;
+                modalTitle.textContent = '添加新事件';
+                const eventType = document.querySelector('input[name="event-type"]:checked').value;
+                selectedColor = eventType === 'plan' ? eventColors[0] : eventColors[1];
+                deleteEventBtn.classList.add('hidden');
+            }
+            renderColorPalette();
+            eventModal.classList.remove('hidden');
+        };
+
+        const closeEventModal = () => eventModal.classList.add('hidden');
+        addEventBtn.addEventListener('click', () => openEventModal());
+        document.getElementById('cancel-btn').addEventListener('click', closeEventModal);
+        eventModal.addEventListener('click', (e) => { if (e.target === eventModal) closeEventModal(); });
+
+        eventForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const title = document.getElementById('event-title').value;
+            const start = document.getElementById('start-time').value;
+            const end = document.getElementById('end-time').value;
+            const type = document.querySelector('input[name="event-type"]:checked').value;
+            if (timeToMinutes(start) >= timeToMinutes(end)) { alert('结束时间必须晚于开始时间！'); return; }
+            if (editingEventId) {
+                const index = events.findIndex(e => e.id === editingEventId);
+                if (index > -1) events[index] = { ...events[index], title, start, end, type, color: selectedColor };
+            } else {
+                events.push({ id: Date.now(), title, start, end, type, color: selectedColor });
+            }
+            saveData();
+            renderEvents();
+            closeEventModal();
+        });
+
+        deleteEventBtn.addEventListener('click', () => {
+            if (!editingEventId) return;
+            events = events.filter(e => e.id !== editingEventId);
+            saveData();
+            renderEvents();
+            closeEventModal();
+        });
+
+        // --- 初始化 ---
+        const savedData = localStorage.getItem('plannerData');
+        if (savedData) {
+            plannerData = JSON.parse(savedData);
+        } else {
+            const todayKey = formatDate(new Date());
+            plannerData[todayKey] = {
+                todos: [{ id: 1, text: '点击左侧方框完成', completed: false }, { id: 2, text: '双击这段文字修改', completed: false }, { id: 3, text: '长按任意位置删除', completed: true },],
+                events: [{ id: 1, title: '示例计划', start: '10:00', end: '11:00', type: 'plan', color: eventColors[0] }, { id: 2, title: '示例实际', start: '10:15', end: '11:30', type: 'actual', color: eventColors[1] },],
+                notes: [{id: 1, text: '这是一条备注示例。\n可以双击修改，长按删除。'}]
+            };
+        }
+        
+        // This function was missing but is needed for initialization
+        const applyTheme = (themeName) => {
+             document.documentElement.className = `theme-${themeName}`;
+        };
+
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        applyTheme(savedTheme);
+
+        loadDataForDate(new Date());
+        renderTimeMarkers();
+    </script>
+</body>
+</html>
